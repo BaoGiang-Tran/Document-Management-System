@@ -1,0 +1,77 @@
+DMS SYSTEM (Microsoft 365)
+│
+├── Data Stores
+│   ├── CR_List
+│   │    ├─ CR_ID (PK)
+│   │    ├─ CR_Name, CR_Detail
+│   │    ├─ Related_SOP_ID → SOP_Master.SOP_ID
+│   │    ├─ ApproveStatus (New/Approved/Rejected)
+│   │    ├─ AssignedTo, Requestor
+│   │    ├─ GoLiveDate, CancelReason
+│   │    └─ CreatedDate, ApprovedDate
+│   │
+│   ├── SOP_Master
+│   │    ├─ SOP_ID (PK)
+│   │    ├─ SOP_Name, CurrentVersion
+│   │    ├─ Status (Active/Locked/Archived)
+│   │    └─ DocumentLink, LastUpdated, OwnerBU
+│   │
+│   └── SOP_Versions
+│        ├─ Version_ID (PK), SOP_ID (FK)
+│        ├─ Related_CR (FK → CR_List)
+│        ├─ VersionNumber, Status
+│        ├─ DocumentLink, Handler
+│        ├─ HandledStart, HandledEnd
+│        ├─ ReminderSentDate, LockedDate
+│        ├─ ReassignedDate, ReassignCount
+│        ├─ ReassignNote, ReopenReason
+│        └─ GoLiveDate
+│
+├── Power Apps Screens
+│   ├─ ScreenCR (Requestor tạo CR)
+│   ├─ ApproveCR (Manager duyệt/reject CR)
+│   ├─ HandleCR (Handler tiếp nhận CR, tạo SOP mới/version)
+│   ├─ HandleVersion (Handler chỉnh sửa Word online)
+│   ├─ ApproveScreen (Manager duyệt SOP Version / Reopen / Reassign)
+│   └─ Dashboard (Theo dõi CR, SOP, performance)
+│
+├── Power Automate Flows
+│   ├─ DMS_Notify_NewCR          (CR_List → Notify Manager)
+│   ├─ DMS_Approval_CR           (Approve/Reject CR → Update CR_List → Notify)
+│   ├─ DMS_Notify_CR_Handled     (Handler accept → Notify + Update start time)
+│   ├─ DMS_CreateWord_FromTemplate (New SOP/Version → Gen Word in SharePoint)
+│   ├─ DMS_Reminder_DraftAfter15Days (Daily check → Reminder if Draft >15d)
+│   ├─ DMS_LockSOP_After30Days   (Daily check → Lock if Draft >30d → Notify Manager)
+│   ├─ DMS_Approval_SOP_Email    (Approval request for SOP Version via email)
+│   └─ DMS_Update_SOP_Master     (On SOP Approved → Update Master + Archive)
+│
+├── Workflow (End-to-End)
+│   ├─ Stage 1: Request
+│   │    Requestor → ScreenCR → CR_List (Status=New)
+│   │    → Flow: DMS_Notify_NewCR → Manager
+│   │
+│   ├─ Stage 2: Approve CR
+│   │    Manager → ApproveCR → Update CR_List (Approve/Reject)
+│   │    → Flow: DMS_Approval_CR → Notify Requestor + Assign Handler
+│   │
+│   ├─ Stage 3: Handle CR / Draft SOP
+│   │    Handler → HandleCR
+│   │       ├─ Tạo SOP mới → SOP_Versions(Draft) + Doc in SharePoint
+│   │       └─ Điều chỉnh SOP → Lock SOP_Master + New Version in SOP_Versions
+│   │    → Flow: DMS_Notify_CR_Handled
+│   │    → Flow: DMS_Reminder_DraftAfter15Days
+│   │    → Flow: DMS_LockSOP_After30Days
+│   │
+│   ├─ Stage 4: Approve SOP Version
+│   │    Manager → ApproveScreen (Approve/Reject/Reopen/Reassign)
+│   │    → Flow: DMS_Approval_SOP_Email
+│   │
+│   └─ Stage 5: Update Master & Notify
+│        → Flow: DMS_Update_SOP_Master
+│        → Update SOP_Master.CurrentVersion
+│        → Notify BU + Archive old versions
+│
+└── Reporting (Power BI)
+     ├─ Dashboard_CR: số lượng CR, approval time, rejection reason
+     ├─ Dashboard_SOP: draft, locked, version frequency
+     └─ Dashboard_Performance: handling time, reassign count, locked SOPs
